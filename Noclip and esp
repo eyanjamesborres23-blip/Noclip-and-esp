@@ -1,0 +1,91 @@
+extends CharacterBody3D
+
+# ----- Noclip settings -----
+var noclip_enabled := false
+var fly_speed := 10.0
+var fast_speed := 30.0
+
+# ----- Smooth camera settings -----
+@onready var cam: Camera3D = $Camera3D
+var mouse_sensitivity := 0.0025
+var camera_smooth_speed := 15.0
+
+var target_rot := Vector2.ZERO
+var current_rot := Vector2.ZERO
+
+
+func _ready():
+    Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _unhandled_input(event):
+    if event is InputEventMouseMotion:
+        # Target rotation (raw mouse delta)
+        target_rot.x -= event.relative.x * mouse_sensitivity
+        target_rot.y -= event.relative.y * mouse_sensitivity
+        target_rot.y = clamp(target_rot.y, -1.3, 1.3)  # Prevent looking too far up/down
+
+    if event.is_action_pressed("toggle_noclip"):
+        toggle_noclip()
+
+
+func _process(delta):
+    # Smooth camera interpolation
+    current_rot = current_rot.lerp(target_rot, delta * camera_smooth_speed)
+
+    # Rotate body (Y axis)
+    rotation.y = current_rot.x
+
+    # Rotate camera (X axis)
+    cam.rotation.x = current_rot.y
+
+    # Noclip movement
+    if noclip_enabled:
+        free_fly(delta)
+
+
+func toggle_noclip():
+    noclip_enabled = !noclip_enabled
+
+    # Disable collisions
+    set_collision_layer_value(1, !noclip_enabled)
+    set_collision_mask_value(1, !noclip_enabled)
+
+    velocity = Vector3.ZERO
+
+    print("Noclip:", noclip_enabled)
+
+
+func free_fly(delta):
+    var speed := fly_speed
+    if Input.is_action_pressed("ui_select"):  # Shift
+        speed = fast_speed
+
+    var direction := Vector3.ZERO
+
+    if Input.is_action_pressed("move_forward"):
+        direction -= transform.basis.z
+    if Input.is_action_pressed("move_backward"):
+        direction += transform.basis.z
+    if Input.is_action_pressed("move_left"):
+        direction -= transform.basis.x
+    if Input.is_action_pressed("move_right"):
+        direction += transform.basis.x
+    if Input.is_action_pressed("jump"):
+        direction.y += 1
+    if Input.is_action_pressed("crouch"):
+        direction.y -= 1
+
+    direction = direction.normalized()
+    global_transform.origin += direction * speed * delta
+    extends CharacterBody3D
+
+var player_name = "Player A"
+var health = 100
+
+@onready var info := $PlayerInfo3D
+
+func _ready():
+    info.player_name = player_name
+    info.health = health
+    info.update_label()
